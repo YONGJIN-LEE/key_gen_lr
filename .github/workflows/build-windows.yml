@@ -1,0 +1,51 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'windows/**'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build tools
+        run: pip install pyinstaller pillow
+
+      - name: Make .ico from icon-512.png
+        shell: pwsh
+        run: |
+          python -c "from PIL import Image; Image.open('icon-512.png').save('windows/app.ico', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+
+      - name: Build single-file EXE
+        working-directory: windows
+        run: pyinstaller --onefile --windowed --name KeyGenLR --icon app.ico app.py
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeyGenLR-windows-exe
+          path: windows/dist/KeyGenLR.exe
+
+      - name: Publish to Release (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-build
+          name: Windows build (KeyGenLR.exe)
+          body: |
+            Standalone Windows build of Key Gen LR.
+            Download KeyGenLR.exe below and double-click to run (no install needed).
+            SmartScreen may warn about an unknown publisher - choose "More info" then "Run anyway".
+          files: windows/dist/KeyGenLR.exe
